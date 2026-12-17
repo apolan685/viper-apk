@@ -1,0 +1,52 @@
+name: APK olustur
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["apk-app.zip", "apk-app/**", ".github/workflows/apk.yml"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: apk-app.zip varsa ac
+        run: |
+          if [ ! -d apk-app ] && [ -f apk-app.zip ]; then unzip -q apk-app.zip; fi
+          ls apk-app
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Bagimliliklari kur ve web'i derle
+        working-directory: apk-app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Android projesini olustur
+        working-directory: apk-app
+        run: |
+          npx cap add android
+          npx cap sync android
+          # Oyun yatay: ekrani yatay kilitle
+          sed -i 's|android:name=".MainActivity"|android:name=".MainActivity" android:screenOrientation="sensorLandscape"|' android/app/src/main/AndroidManifest.xml
+
+      - name: APK derle
+        working-directory: apk-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viper-apk
+          path: apk-app/android/app/build/outputs/apk/debug/app-debug.apk
